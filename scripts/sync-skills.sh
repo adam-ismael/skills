@@ -4,7 +4,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-instructions_file="${repo_root}/AGENTS.md"
+instructions_file="${repo_root}/global/AGENTS.md"
 
 if [[ ! -s "$instructions_file" ]]; then
   echo "Missing or empty instructions file: $instructions_file" >&2

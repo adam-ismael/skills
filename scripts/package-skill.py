@@ -3,26 +3,37 @@
 
 Usage:
     scripts/package-skill.py <skill-dir> <output-dir>
+        [--version VERSION] [--author NAME] [--repository URL]
 
 The script checks the SKILL.md frontmatter against the Agent Skills
 specification (https://agentskills.io/specification) and the Claude
 requirements (https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview).
-It then writes two byte-identical ZIP archives to <output-dir>:
+It then writes three ZIP archives to <output-dir>:
 
-    <name>.zip    for claude.ai, Claude Desktop, ChatGPT, and the APIs
-    <name>.skill  the extension that Anthropic's skill-creator produces
+    <name>.zip         the skill archive, for claude.ai, Claude Desktop, and the APIs
+    <name>.skill       a byte-identical copy with the extension that Anthropic's
+                       skill-creator produces
+    <name>-plugin.zip  a plugin archive for ChatGPT and Codex
 
-Each archive contains the skill directory as its single top-level entry,
-so SKILL.md sits at <name>/SKILL.md. The archive is reproducible: files are
-added in sorted order with a fixed timestamp and fixed permissions, so the
-same input always produces the same bytes.
+The skill archives contain the skill directory as their single top-level
+entry, so SKILL.md sits at <name>/SKILL.md. The plugin archive wraps the same
+files in the Codex plugin layout: a manifest at .codex-plugin/plugin.json and
+the skill at skills/<name>/SKILL.md. ChatGPT's plugin upload rejects an
+archive without one of these. The --version, --author, and --repository
+options fill in the manifest.
+
+Every archive is reproducible: files are added in sorted order with a fixed
+timestamp and fixed permissions, so the same input always produces the same
+bytes.
 
 The script requires PyYAML.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import json
 import re
 import shutil
 import sys
@@ -75,7 +86,7 @@ def read_frontmatter(skill_md: Path) -> dict:
     return data
 
 
-def validate(skill_dir: Path) -> str:
+def validate(skill_dir: Path) -> dict:
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
         fail(f"{skill_md} does not exist")
@@ -120,7 +131,7 @@ def validate(skill_dir: Path) -> str:
         fail(f"{skill_md} failed validation:\n  - " + "\n  - ".join(errors))
 
     print(f"validated {skill_md}: name={name!r}, description={len(description)} characters")
-    return name
+    return frontmatter
 
 
 def is_excluded(relative: Path) -> bool:
@@ -142,34 +153,89 @@ def collect_files(skill_dir: Path) -> list[Path]:
     return sorted(files, key=lambda p: p.as_posix())
 
 
-def build_archive(skill_dir: Path, name: str, archive: Path) -> None:
+def write_entry(zf: zipfile.ZipFile, archive_path: str, data: bytes) -> None:
+    info = zipfile.ZipInfo(archive_path, FIXED_TIMESTAMP)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3  # Unix, so external_attr carries permissions
+    info.external_attr = FILE_MODE << 16
+    zf.writestr(info, data)
+
+
+def build_archive(skill_dir: Path, prefix: str, archive: Path, extra: dict | None = None) -> None:
+    """Write the skill's files under <prefix>/, plus any extra entries."""
+    entries = {
+        f"{prefix}/{relative.as_posix()}": (skill_dir / relative).read_bytes()
+        for relative in collect_files(skill_dir)
+    }
+    entries.update(extra or {})
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for relative in collect_files(skill_dir):
-            info = zipfile.ZipInfo(f"{name}/{relative.as_posix()}", FIXED_TIMESTAMP)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.create_system = 3  # Unix, so external_attr carries permissions
-            info.external_attr = FILE_MODE << 16
-            zf.writestr(info, (skill_dir / relative).read_bytes())
+        for archive_path in sorted(entries):
+            write_entry(zf, archive_path, entries[archive_path])
+
+
+def plugin_manifest(frontmatter: dict, version: str, author: str, repository: str | None) -> bytes:
+    """Build a Codex plugin manifest (.codex-plugin/plugin.json) for one skill."""
+    name = frontmatter["name"]
+    description = " ".join(frontmatter["description"].split())
+    # The interface needs a short description; the first sentence of the
+    # skill's description is the closest existing summary.
+    short_description = description.split(". ")[0].rstrip(".")
+    manifest = {
+        "name": name,
+        "version": version,
+        "description": description,
+        "author": {"name": author},
+        "skills": "./skills/",
+        "interface": {
+            "displayName": name.replace("-", " ").title(),
+            "shortDescription": short_description,
+            "developerName": author,
+            "category": "Productivity",
+        },
+    }
+    if isinstance(frontmatter.get("license"), str):
+        manifest["license"] = frontmatter["license"]
+    if repository:
+        manifest["repository"] = repository
+        manifest["homepage"] = repository
+    return (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
-        print("usage: scripts/package-skill.py <skill-dir> <output-dir>", file=sys.stderr)
-        sys.exit(2)
-    skill_dir = Path(sys.argv[1]).resolve()
-    output_dir = Path(sys.argv[2]).resolve()
+    parser = argparse.ArgumentParser(description="Validate and package a skill directory.")
+    parser.add_argument("skill_dir", type=Path)
+    parser.add_argument("output_dir", type=Path)
+    parser.add_argument("--version", default="0.0.0", help="plugin manifest version (semver)")
+    parser.add_argument("--author", default="Unknown", help="plugin manifest author name")
+    parser.add_argument("--repository", help="plugin manifest repository and homepage URL")
+    args = parser.parse_args()
+
+    skill_dir = args.skill_dir.resolve()
+    output_dir = args.output_dir.resolve()
     if not skill_dir.is_dir():
         fail(f"{skill_dir} is not a directory")
 
-    name = validate(skill_dir)
+    frontmatter = validate(skill_dir)
+    name = frontmatter["name"]
     output_dir.mkdir(parents=True, exist_ok=True)
 
     zip_path = output_dir / f"{name}.zip"
     skill_path = output_dir / f"{name}.skill"
+    plugin_path = output_dir / f"{name}-plugin.zip"
     build_archive(skill_dir, name, zip_path)
     shutil.copyfile(zip_path, skill_path)
+    build_archive(
+        skill_dir,
+        f"skills/{name}",
+        plugin_path,
+        extra={
+            ".codex-plugin/plugin.json": plugin_manifest(
+                frontmatter, args.version, args.author, args.repository
+            )
+        },
+    )
 
-    for path in (zip_path, skill_path):
+    for path in (zip_path, skill_path, plugin_path):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         print(f"wrote {path} (sha256 {digest})")
 
