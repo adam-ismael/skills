@@ -1,0 +1,804 @@
+{
+  "schema_version": "0.4.0",
+  "title": "GitHub Actions now drafts wiki updates",
+  "summary": "Before this branch, no workflow updated the business-logic articles in docs/business_logic, so an article changed only when someone edited it. The branch adds a maintenance workflow that reads recently merged pull requests every Monday, has a Claude step (Claude Code running in GitHub Actions) edit the affected articles, and opens a wiki pull request only after an edit verifier accepts those edits. A person reviews and merges every wiki pull request.",
+  "favicon": "📖",
+  "provenance": {
+    "repository": "example-org/example-app",
+    "base": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+    "head": "9f8e7d6c5b4a39281706f5e4d3c2b1a098f7e6d5",
+    "inspected_on": "2026-09-11"
+  },
+  "stats": {
+    "chips": [
+      {
+        "label": "Articles per run",
+        "value": "at most 5",
+        "tone": "hero"
+      },
+      {
+        "label": "Pull requests per run",
+        "value": "at most 50",
+        "tone": "neutral"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "github",
+      "label": "GitHub",
+      "subtitle": "events, API, and review"
+    },
+    {
+      "id": "workflows",
+      "label": "GitHub Actions",
+      "subtitle": "workflow runner"
+    },
+    {
+      "id": "python",
+      "label": "Maintenance package",
+      "subtitle": "scripts/wiki_maintenance"
+    },
+    {
+      "id": "model",
+      "label": "Claude step",
+      "subtitle": "Claude Code GitHub action"
+    },
+    {
+      "id": "repository",
+      "label": "Repository",
+      "subtitle": "wiki files and pull request"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "github-api",
+      "label": "GitHub API",
+      "subtitle": "external API",
+      "kind": "external",
+      "delta": "unchanged",
+      "lane": "github",
+      "summary": "The maintenance workflow and the context collector read pull-request data through the GitHub API, and the maintenance workflow opens the wiki pull request through it.",
+      "files": []
+    },
+    {
+      "id": "human-reviewer",
+      "label": "Human reviewer",
+      "kind": "external",
+      "delta": "unchanged",
+      "lane": "github",
+      "summary": "A person reviews each wiki pull request and decides whether to merge it.",
+      "files": [],
+      "subtitle": "merges or closes"
+    },
+    {
+      "id": "maintenance-workflow",
+      "label": "Maintenance workflow",
+      "subtitle": "wiki-maintenance.yml",
+      "kind": "job",
+      "delta": "added",
+      "lane": "workflows",
+      "summary": "GitHub starts the maintenance workflow every Monday and every Sunday. It calls the context collector, the planner, the Claude step, and the edit verifier in order, then opens the wiki pull request.",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 16,
+          "end_line": 609,
+          "revision": "head"
+        }
+      ]
+    },
+    {
+      "id": "context-collector",
+      "label": "Context collector",
+      "subtitle": "merged pull requests",
+      "kind": "module",
+      "delta": "added",
+      "lane": "python",
+      "summary": "Reads the pull requests merged between the last processed commit and the captured commit, which is the tip of master when the run starts. It reads at most 50 pull requests.",
+      "files": [
+        {
+          "path": "scripts/wiki_maintenance/pr_context.py",
+          "start_line": 570,
+          "end_line": 681,
+          "revision": "head"
+        }
+      ]
+    },
+    {
+      "id": "planner",
+      "label": "Planner",
+      "subtitle": "articles, limits, state",
+      "kind": "module",
+      "delta": "added",
+      "lane": "python",
+      "summary": "Maps the changed source paths and the wiki labels of the merged pull requests to the articles that describe them. It stops the run with an error when more than five articles are affected, and it records the captured commit in the plan.",
+      "files": [
+        {
+          "path": "scripts/wiki_maintenance/planner.py",
+          "start_line": 78,
+          "end_line": 315,
+          "revision": "head"
+        }
+      ]
+    },
+    {
+      "id": "verifier",
+      "label": "Edit verifier",
+      "subtitle": "verify and apply",
+      "kind": "module",
+      "delta": "added",
+      "lane": "python",
+      "summary": "Rejects edits to articles that the plan did not select and checks the completion report. When the checks pass, it writes the last processed commit to docs/wiki/state.json and a log entry. It runs from the repository at the captured commit.",
+      "files": [
+        {
+          "path": "scripts/wiki_maintenance/model_output.py",
+          "start_line": 148,
+          "end_line": 245,
+          "revision": "head"
+        },
+        {
+          "path": "scripts/wiki_maintenance/planner.py",
+          "start_line": 327,
+          "end_line": 349,
+          "revision": "head"
+        },
+        {
+          "path": "docs/wiki/state.json",
+          "start_line": 1,
+          "end_line": 5,
+          "revision": "head"
+        }
+      ]
+    },
+    {
+      "id": "claude-step",
+      "label": "Claude step",
+      "subtitle": "proposes article edits",
+      "kind": "external",
+      "delta": "added",
+      "lane": "model",
+      "summary": "Runs Claude Code in GitHub Actions. It reads the plan and the sources it names, edits the selected articles, and writes a completion report, a JSON file that names the plan it followed. Its job has read-only repository permissions.",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 201,
+          "end_line": 277,
+          "revision": "head"
+        }
+      ]
+    },
+    {
+      "id": "wiki-articles",
+      "label": "Wiki articles",
+      "subtitle": "docs/business_logic",
+      "kind": "module",
+      "delta": "modified",
+      "lane": "repository",
+      "summary": "The business-logic articles. The branch itself adds several articles and rewrites others, and the maintenance workflow edits them on later runs.",
+      "files": [
+        {
+          "path": "docs/business_logic/file_ingestion.md",
+          "start_line": 1,
+          "end_line": 20,
+          "revision": "head"
+        },
+        {
+          "path": "docs/business_logic/normalisation.md",
+          "start_line": 1,
+          "end_line": 20,
+          "revision": "head"
+        }
+      ]
+    },
+    {
+      "id": "draft-pr",
+      "label": "Wiki pull request",
+      "subtitle": "human review boundary",
+      "kind": "other",
+      "delta": "added",
+      "lane": "repository",
+      "summary": "Carries the verified article edits and the updated wiki state to a person for review. The maintenance workflow keeps at most one wiki pull request open.",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 546,
+          "end_line": 590,
+          "revision": "head"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "maintenance-context",
+      "from": "maintenance-workflow",
+      "to": "context-collector",
+      "kind": "call",
+      "delta": "added",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 127,
+          "end_line": 137,
+          "revision": "head"
+        }
+      ],
+      "summary": "The maintenance workflow calls the context collector with the captured commit, which is the tip of master when the run starts."
+    },
+    {
+      "id": "context-api",
+      "from": "context-collector",
+      "to": "github-api",
+      "kind": "http",
+      "delta": "added",
+      "files": [
+        {
+          "path": "scripts/wiki_maintenance/pr_context.py",
+          "start_line": 589,
+          "end_line": 677,
+          "revision": "head"
+        }
+      ],
+      "summary": "The context collector reads the pull requests merged since the last processed commit, at most 50, with their paths and labels."
+    },
+    {
+      "id": "maintenance-planner",
+      "from": "maintenance-workflow",
+      "to": "planner",
+      "kind": "call",
+      "delta": "added",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 139,
+          "end_line": 180,
+          "revision": "head"
+        }
+      ],
+      "summary": "The maintenance workflow passes the collected pull requests to the planner and stores the plan for the later jobs."
+    },
+    {
+      "id": "planner-claude",
+      "from": "planner",
+      "to": "claude-step",
+      "label": "sends plan",
+      "kind": "data",
+      "delta": "added",
+      "emphasis": "hero",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 182,
+          "end_line": 267,
+          "revision": "head"
+        }
+      ],
+      "summary": "The planner records in the plan the articles that the Claude step may edit and the captured commit that the run is bound to."
+    },
+    {
+      "id": "claude-verifier",
+      "from": "claude-step",
+      "to": "verifier",
+      "kind": "data",
+      "delta": "added",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 279,
+          "end_line": 419,
+          "revision": "head"
+        }
+      ],
+      "summary": "The Claude step's job hands its article edits and its completion report to the job that runs the edit verifier."
+    },
+    {
+      "id": "claude-articles",
+      "from": "claude-step",
+      "to": "wiki-articles",
+      "kind": "data",
+      "delta": "added",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 201,
+          "end_line": 267,
+          "revision": "head"
+        }
+      ],
+      "summary": "The Claude step edits articles in its own checkout. Only a person who merges the wiki pull request brings those edits into the repository."
+    },
+    {
+      "id": "verifier-draft",
+      "from": "verifier",
+      "to": "draft-pr",
+      "kind": "data",
+      "delta": "added",
+      "files": [
+        {
+          "path": ".github/workflows/wiki-maintenance.yml",
+          "start_line": 455,
+          "end_line": 590,
+          "revision": "head"
+        }
+      ],
+      "summary": "When the edit verifier accepts the edits, the maintenance workflow commits them and opens the wiki pull request."
+    },
+    {
+      "id": "draft-reviewer",
+      "from": "draft-pr",
+      "to": "human-reviewer",
+      "kind": "other",
+      "delta": "added",
+      "files": [
+        {
+          "path": "docs/wiki/README.md",
+          "start_line": 367,
+          "end_line": 373,
+          "revision": "head"
+        }
+      ],
+      "summary": "A person reviews the wiki pull request and merges it to publish the edits, or closes it, which rejects that plan."
+    }
+  ],
+  "flows": [
+    {
+      "id": "monday-ingest",
+      "title": "Monday run",
+      "delta": "added",
+      "participants": [
+        "maintenance-workflow",
+        "github-api",
+        "context-collector",
+        "planner",
+        "claude-step",
+        "verifier",
+        "draft-pr",
+        "human-reviewer"
+      ],
+      "messages": [
+        {
+          "id": "start-run",
+          "from": "maintenance-workflow",
+          "to": "maintenance-workflow",
+          "label": "start Monday run",
+          "kind": "self",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 16,
+              "end_line": 18,
+              "revision": "head"
+            },
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 83,
+              "end_line": 108,
+              "revision": "head"
+            }
+          ],
+          "summary": "GitHub starts the workflow on its Monday schedule, and the workflow selects the Monday mode, which reads merged pull requests."
+        },
+        {
+          "id": "check-draft",
+          "from": "maintenance-workflow",
+          "to": "github-api",
+          "label": "find open wiki pull request",
+          "kind": "sync",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 110,
+              "end_line": 125,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "draft-status",
+          "from": "github-api",
+          "to": "maintenance-workflow",
+          "label": "open wiki pull request, if any",
+          "kind": "return",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 110,
+              "end_line": 125,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "collect-context",
+          "from": "maintenance-workflow",
+          "to": "context-collector",
+          "label": "collect merged pull requests",
+          "kind": "sync",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 127,
+              "end_line": 137,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "read-merged-prs",
+          "from": "context-collector",
+          "to": "github-api",
+          "label": "read merged pull requests",
+          "kind": "sync",
+          "delta": "added",
+          "files": [
+            {
+              "path": "scripts/wiki_maintenance/pr_context.py",
+              "start_line": 589,
+              "end_line": 677,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "context-result",
+          "from": "github-api",
+          "to": "context-collector",
+          "label": "merged pull request data",
+          "kind": "return",
+          "delta": "added",
+          "files": [
+            {
+              "path": "scripts/wiki_maintenance/pr_context.py",
+              "start_line": 609,
+              "end_line": 681,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "plan-run",
+          "from": "maintenance-workflow",
+          "to": "planner",
+          "label": "build update plan",
+          "kind": "sync",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 139,
+              "end_line": 180,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "plan-result",
+          "from": "planner",
+          "to": "maintenance-workflow",
+          "label": "plan and digest",
+          "kind": "return",
+          "delta": "added",
+          "files": [
+            {
+              "path": "scripts/wiki_maintenance/planner.py",
+              "start_line": 244,
+              "end_line": 315,
+              "revision": "head"
+            }
+          ],
+          "summary": "The planner returns the plan, and the workflow stores a SHA-256 digest of it. The job that runs the edit verifier checks the digest, so that every job works from the same plan."
+        },
+        {
+          "id": "compile-run",
+          "from": "maintenance-workflow",
+          "to": "claude-step",
+          "label": "propose article edits",
+          "kind": "sync",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 182,
+              "end_line": 267,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "proposal-result",
+          "from": "claude-step",
+          "to": "maintenance-workflow",
+          "label": "report and edits",
+          "kind": "return",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 279,
+              "end_line": 324,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "verify-run",
+          "from": "maintenance-workflow",
+          "to": "verifier",
+          "label": "verify and apply edits",
+          "kind": "sync",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 326,
+              "end_line": 419,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "verified-result",
+          "from": "verifier",
+          "to": "maintenance-workflow",
+          "label": "verified edits",
+          "kind": "return",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 361,
+              "end_line": 419,
+              "revision": "head"
+            }
+          ],
+          "summary": "The edit verifier accepts the edits. If any check fails, its job fails and the workflow opens no wiki pull request."
+        },
+        {
+          "id": "create-draft",
+          "from": "maintenance-workflow",
+          "to": "draft-pr",
+          "label": "open wiki pull request",
+          "kind": "sync",
+          "delta": "added",
+          "files": [
+            {
+              "path": ".github/workflows/wiki-maintenance.yml",
+              "start_line": 546,
+              "end_line": 590,
+              "revision": "head"
+            }
+          ]
+        },
+        {
+          "id": "review-draft",
+          "from": "human-reviewer",
+          "to": "draft-pr",
+          "label": "review and merge",
+          "kind": "async",
+          "delta": "added",
+          "files": [
+            {
+              "path": "docs/wiki/README.md",
+              "start_line": 367,
+              "end_line": 373,
+              "revision": "head"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "overview",
+      "title": "Maintenance workflow",
+      "lens": "architecture",
+      "default": true,
+      "summary": "Which components does the maintenance workflow use, and where does a person take over?",
+      "scope": {
+        "kind": "all"
+      }
+    },
+    {
+      "id": "monday-flow",
+      "title": "Monday run",
+      "lens": "data_flow",
+      "summary": "In what order does a Monday run collect pull requests, plan, edit, verify, and open the wiki pull request?",
+      "flow": "monday-ingest"
+    }
+  ],
+  "walkthrough": {
+    "steps": [
+      {
+        "id": "orientation",
+        "heading": "Business-logic articles live beside the code",
+        "body": "The repository keeps business-logic articles in docs/business_logic. Before this branch, no workflow updated them, so an article stayed unchanged when a merged pull request changed the code it describes, unless someone edited the article in the same pull request.",
+        "view": "overview",
+        "focus": {
+          "kind": "selection",
+          "nodes": [
+            "wiki-articles"
+          ]
+        },
+        "files": [
+          {
+            "path": "docs/business_logic/normalisation.md",
+            "start_line": 1,
+            "end_line": 20,
+            "revision": "base"
+          }
+        ]
+      },
+      {
+        "id": "maintenance-added",
+        "heading": "The maintenance workflow drafts article updates",
+        "body": "The maintenance workflow runs the planner, the Claude step, and the edit verifier in order. It puts only edits that the edit verifier accepts into the wiki pull request, and a person decides whether to merge it.",
+        "view": "overview",
+        "focus": {
+          "kind": "selection",
+          "nodes": [
+            "maintenance-workflow",
+            "planner",
+            "claude-step",
+            "verifier",
+            "draft-pr"
+          ],
+          "edges": [
+            "planner-claude",
+            "claude-verifier",
+            "verifier-draft"
+          ]
+        },
+        "files": [
+          {
+            "path": ".github/workflows/wiki-maintenance.yml",
+            "start_line": 127,
+            "end_line": 419,
+            "revision": "head"
+          }
+        ]
+      },
+      {
+        "id": "draft-guard",
+        "heading": "The maintenance workflow pauses while a wiki pull request is open",
+        "body": "Before it collects anything, the maintenance workflow asks the GitHub API for an open wiki pull request. If one exists, the run stops, so that the workflow never opens a second wiki pull request while a person reviews the first.",
+        "view": "monday-flow",
+        "focus": {
+          "kind": "selection",
+          "messages": [
+            "start-run",
+            "check-draft",
+            "draft-status"
+          ]
+        },
+        "files": [
+          {
+            "path": ".github/workflows/wiki-maintenance.yml",
+            "start_line": 110,
+            "end_line": 125,
+            "revision": "head"
+          }
+        ]
+      },
+      {
+        "id": "bounded-context",
+        "heading": "The context collector and planner choose the work",
+        "body": "The context collector reads at most 50 pull requests merged since the last processed commit, which the previous run recorded. The planner maps them to articles and binds the plan to the captured commit, the tip of master when this run started. If more than five articles are affected, the planner stops the run with an error.",
+        "view": "monday-flow",
+        "focus": {
+          "kind": "selection",
+          "messages": [
+            "collect-context",
+            "read-merged-prs",
+            "context-result",
+            "plan-run",
+            "plan-result"
+          ]
+        },
+        "files": [
+          {
+            "path": "scripts/wiki_maintenance/pr_context.py",
+            "start_line": 570,
+            "end_line": 681,
+            "revision": "head"
+          },
+          {
+            "path": "scripts/wiki_maintenance/planner.py",
+            "start_line": 78,
+            "end_line": 315,
+            "revision": "head"
+          }
+        ]
+      },
+      {
+        "id": "model-proposal",
+        "heading": "The Claude step proposes article edits",
+        "body": "The Claude step edits the articles that the plan selects and writes a completion report, a JSON file that names the plan it followed. Its job has read-only repository permissions, so it cannot publish anything itself.",
+        "view": "monday-flow",
+        "focus": {
+          "kind": "selection",
+          "messages": [
+            "compile-run",
+            "proposal-result"
+          ]
+        },
+        "files": [
+          {
+            "path": ".github/workflows/wiki-maintenance.yml",
+            "start_line": 201,
+            "end_line": 324,
+            "revision": "head"
+          }
+        ]
+      },
+      {
+        "id": "checked-publication",
+        "heading": "The edit verifier decides what reaches review",
+        "body": "A separate job runs the edit verifier from the repository at the captured commit. It rejects edits outside the plan and checks the completion report. If a check fails, the job fails and no wiki pull request opens. Otherwise the maintenance workflow opens one.",
+        "view": "monday-flow",
+        "focus": {
+          "kind": "selection",
+          "messages": [
+            "verify-run",
+            "verified-result",
+            "create-draft"
+          ]
+        },
+        "files": [
+          {
+            "path": ".github/workflows/wiki-maintenance.yml",
+            "start_line": 326,
+            "end_line": 590,
+            "revision": "head"
+          },
+          {
+            "path": "scripts/wiki_maintenance/model_output.py",
+            "start_line": 148,
+            "end_line": 245,
+            "revision": "head"
+          }
+        ]
+      },
+      {
+        "id": "shared-package",
+        "heading": "Two smaller workflows reuse the package",
+        "body": "A labeler workflow classifies each pull request's paths and adds the wiki labels that the planner reads, and a test workflow tests the package. A Sunday run of the maintenance workflow rewrites one article chosen in rotation. The branch also edits several articles. The diagram draws none of this.",
+        "view": "overview",
+        "focus": {
+          "kind": "all"
+        },
+        "files": [
+          {
+            "path": ".github/workflows/wiki-pr-labeler.yml",
+            "start_line": 1,
+            "end_line": 124,
+            "revision": "head"
+          },
+          {
+            "path": ".github/workflows/wiki-maintenance.yml",
+            "start_line": 96,
+            "end_line": 419,
+            "revision": "head"
+          },
+          {
+            "path": ".github/workflows/wiki-tools-test.yml",
+            "start_line": 1,
+            "end_line": 34,
+            "revision": "head"
+          },
+          {
+            "path": "docs/business_logic/file_ingestion.md",
+            "start_line": 1,
+            "end_line": 20,
+            "revision": "head"
+          }
+        ]
+      }
+    ]
+  }
+}
