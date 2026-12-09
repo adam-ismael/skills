@@ -10,7 +10,7 @@ Consulted SKILL.md (version 3.1.0). MIT notice: [../licenses/humanizer-MIT.txt](
 
 A second adaptation pass compared the locally installed copies (Humanizer 2.9.1 and the Stop Slop reference files) with surface-checks.md and added the patterns that the first pass had left out: the weighting of clusters over isolated patterns, secondhand text, signposting, false ranges, synonym cycling, filler phrases, false agency, telegraphic fragments, vague declaratives, sweeping words, and diff-anchored documentation. Stop Slop's blanket bans on passive voice, adverbs, and triads remain excluded, so false agency and sweeping words are inspection prompts or author queries rather than automatic rewrites.
 
-The writing-style section of the user's global instructions (`AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`) acts as the author's default house style. The telegraphic-fragment, noun-stack, and synonym-cycling checks restate the points where that style and the upstream skills agree.
+The writing-style section of the user's global instructions (`global/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`) acts as the author's default house style. The telegraphic-fragment, noun-stack, and synonym-cycling checks restate the points where that style and the upstream skills agree.
 
 Structural standard: Adam's publishing-editor supplied in the creation request. Its structural criteria are retained in structural-standard.md, with its preservation, mode selection, verification, and output rules integrated into SKILL.md.
 

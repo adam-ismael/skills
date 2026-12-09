@@ -1,6 +1,6 @@
 # Agent skills
 
-This repository contains three [Agent Skills](https://agentskills.io/specification) and the global instruction file that I use with Claude Code and OpenAI Codex. A skill is a folder with a `SKILL.md` file that tells an agent how to carry out one kind of task. The agent loads it only when a request matches the skill's description.
+This repository contains five [Agent Skills](https://agentskills.io/specification) and the global instruction file that I use with Claude Code and OpenAI Codex. A skill is a folder with a `SKILL.md` file that tells an agent how to carry out one kind of task. The agent loads it only when a request matches the skill's description.
 
 ## Skills
 
@@ -9,8 +9,10 @@ This repository contains three [Agent Skills](https://agentskills.io/specificati
 | [`publishing-editor`](publishing-editor/) | Audits, edits, or drafts nonfiction. It combines a structural edit, which reorganizes a text around what the reader needs, with a surface pass that removes formulaic, AI-sounding prose. It can also produce an audit without rewriting. | None. The skill is plain Markdown. |
 | [`draft-pr-review`](draft-pr-review/) | Reviews the current pull request in two evidence-focused passes, discards weak findings, and stages the remaining inline comments as a pending GitHub review that you submit yourself. | The `gh` CLI, authenticated, and Python 3. |
 | [`pr-explainer`](pr-explainer/) | Builds a self-contained, interactive HTML page that explains the architecture and data flow of a pull request, branch, or commit range. In Claude, it publishes the page as a private artifact. | Python 3 and a local git checkout. |
+| [`teach`](teach/) | Explains the problem, solution, and reusable lessons behind substantial work, with optional restatements, quizzes, and a running checklist of concepts. | None. |
+| [`ui-sdk-web`](ui-sdk-web/) | Builds quick UI for artifacts, standalone HTML pages, and prototypes with the `@ui-sdk/web` web components. | Network access to the jsDelivr CDN. |
 
-`draft-pr-review` and `pr-explainer` run shell commands, so they need an agent with terminal access, such as Claude Code or Codex. `publishing-editor` works in any client that supports skills.
+`draft-pr-review` and `pr-explainer` run shell commands, so they need an agent with terminal access, such as Claude Code or Codex. The other three skills work in any client that supports skills.
 
 ## Install
 
@@ -48,10 +50,10 @@ scripts/package-skill.py <skill-dir> <output-dir> [--version 1.2.3] [--author NA
 
 ## Global instructions
 
-[`AGENTS.md`](AGENTS.md) holds the instructions that I load into every session. It covers how I want the agent to scope work, choose between candidate fixes, and write explanations. The file reflects my own preferences, so treat it as an example to adapt rather than a file to install unchanged.
+[`global/AGENTS.md`](global/AGENTS.md) holds the instructions that I load into every session. It covers how I want the agent to scope work, choose between candidate fixes, and write explanations. The file reflects my own preferences, so treat it as an example to adapt rather than a file to install unchanged. It lives in `global/` rather than at the repository root, because Claude Code and Codex load a root `AGENTS.md` as the project's own instructions.
 
-I keep it in sync with [`scripts/sync-skills.sh`](scripts/sync-skills.sh), which symlinks `AGENTS.md` to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` and links every skill folder into `~/.agents/skills` and `~/.claude/skills`. Run it with `--check` to verify the links without changing anything. The script refuses to overwrite a file that is not a symlink, an empty file, or an exact copy of `AGENTS.md`.
+I keep it in sync with [`scripts/sync-skills.sh`](scripts/sync-skills.sh), which symlinks `global/AGENTS.md` to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` and links every skill folder into `~/.agents/skills` and `~/.claude/skills`. Run it with `--check` to verify the links without changing anything. The script refuses to overwrite a file that is not a symlink, an empty file, or an exact copy of `global/AGENTS.md`.
 
 ## License and credits
 
-The repository is released under the [MIT License](LICENSE). `publishing-editor` adapts material from [Stop Slop](https://github.com/hardikpandya/stop-slop) by Hardik Pandya and [Humanizer](https://github.com/blader/humanizer) by Siqi Chen, both MIT-licensed. Their notices are in [`publishing-editor/licenses/`](publishing-editor/licenses/), and [`publishing-editor/references/sources.md`](publishing-editor/references/sources.md) records what was adapted and why.
+The repository is released under the [MIT License](LICENSE). `publishing-editor` adapts material from [Stop Slop](https://github.com/hardikpandya/stop-slop) by Hardik Pandya and [Humanizer](https://github.com/blader/humanizer) by Siqi Chen, both MIT-licensed. Their notices are in [`publishing-editor/licenses/`](publishing-editor/licenses/), and [`publishing-editor/references/sources.md`](publishing-editor/references/sources.md) records what was adapted and why. The global instructions refer to the [`show-me`](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md) skill by Dex Horthy at HumanLayer, which this repository does not include.
