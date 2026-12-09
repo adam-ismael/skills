@@ -1,0 +1,98 @@
+name: Release publishing-editor
+
+# Package the publishing-editor skill and publish it as a GitHub Release
+# whenever the skill changes on main. Run it manually to republish.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "publishing-editor/**"
+      - ".github/workflows/release-publishing-editor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Run releases one at a time so that each run sees the tag of the previous one.
+concurrency:
+  group: release-publishing-editor
+  cancel-in-progress: false
+
+env:
+  SKILL: publishing-editor
+  DIST: dist
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the full history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install PyYAML
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyyaml==6.0.2
+
+      - name: Validate and package the skill
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" scripts/package-skill.py "$SKILL" "$DIST"
+          unzip -l "$DIST/$SKILL.zip"
+
+      - name: Compute the release tag
+        id: tag
+        run: |
+          # The tag combines the UTC commit time with the short SHA. The time part
+          # makes tags sort chronologically as plain strings, and the SHA part makes
+          # each tag unique and traceable to its commit.
+          stamp="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y.%m.%d-%H%M%S HEAD)"
+          short_sha="$(git rev-parse --short=7 HEAD)"
+          tag="${SKILL}-v${stamp}-${short_sha}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Tag $tag already exists, so this commit is already released."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write the release notes
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          previous="$(git tag --list "${SKILL}-v*" --sort=-refname | head -n 1)"
+          if [[ -n "$previous" ]]; then
+            range="${previous}..HEAD"
+            heading="Changes to \`${SKILL}/\` since ${previous}:"
+          else
+            range="HEAD"
+            heading="Changes to \`${SKILL}/\`:"
+          fi
+          {
+            echo "$heading"
+            echo
+            git log --no-merges --format='- %h %s' "$range" -- "$SKILL/"
+            echo
+            echo "## Install"
+            echo
+            echo "Download \`${SKILL}.zip\` from the assets below. In Claude (claude.ai or the desktop app), open Customize > Skills, select Add > Upload skill, and choose the file; if the dialog accepts only \`.skill\` files, upload \`${SKILL}.skill\`, which has the same contents."
+            echo "In ChatGPT (Business, Enterprise, Healthcare, and Edu workspaces), open Skills, select Add > Upload from your computer, and choose \`${SKILL}.zip\`."
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Create the GitHub Release
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "$DIST/$SKILL.zip" \
+            "$DIST/$SKILL.skill"
