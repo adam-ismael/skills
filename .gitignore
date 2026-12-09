@@ -7,3 +7,9 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Local build output from scripts/package-skill.py
+dist/
+
+# Worktrees created by Claude Code agents
+.claude/worktrees/
