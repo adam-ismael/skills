@@ -1,28 +1,57 @@
-# Personal Agent Configuration
+# Agent skills
 
-A personal collection of shared instructions and reusable skills for AI coding tools.
+This repository contains three [Agent Skills](https://agentskills.io/specification) and the global instruction file that I use with Claude Code and OpenAI Codex. A skill is a folder with a `SKILL.md` file that tells an agent how to carry out one kind of task. The agent loads it only when a request matches the skill's description.
 
-`AGENTS.md` is the source of truth for global instructions. The sync script links it to each installed agent's expected location:
+## Skills
 
-- `~/.claude/CLAUDE.md` when `~/.claude` exists.
-- `~/.codex/AGENTS.md` when `~/.codex` exists.
+| Skill | What it does | Requirements |
+|---|---|---|
+| [`publishing-editor`](publishing-editor/) | Audits, edits, or drafts nonfiction. It combines a structural edit, which reorganizes a text around what the reader needs, with a surface pass that removes formulaic, AI-sounding prose. It can also produce an audit without rewriting. | None. The skill is plain Markdown. |
+| [`draft-pr-review`](draft-pr-review/) | Reviews the current pull request in two evidence-focused passes, discards weak findings, and stages the remaining inline comments as a pending GitHub review that you submit yourself. | The `gh` CLI, authenticated, and Python 3. |
+| [`pr-explainer`](pr-explainer/) | Builds a self-contained, interactive HTML page that explains the architecture and data flow of a pull request, branch, or commit range. In Claude, it publishes the page as a private artifact. | Python 3 and a local git checkout. |
 
-## Syncing local installs
+`draft-pr-review` and `pr-explainer` run shell commands, so they need an agent with terminal access, such as Claude Code or Codex. `publishing-editor` works in any client that supports skills.
 
-Run `./scripts/sync-skills.sh` after cloning or updating this repository. The script links the shared instructions and managed skills into the installed agent homes.
+## Install
 
-Skills always link into `~/.agents/skills`. They also link into `~/.claude/skills` when `~/.claude` exists. The script automatically discovers each top-level directory that contains a `SKILL.md` file.
+### Claude Code or Codex
 
-Use `./scripts/sync-skills.sh --check` to verify the links without changing anything. The script refuses to overwrite a real file or directory.
+Clone the repository and copy or symlink the skill folders that you want into your agent's skills directory:
 
-During the first migration, the script replaces an empty instruction file or an exact copy of `AGENTS.md`. It refuses to replace conflicting content.
+```sh
+git clone https://github.com/adam-ismael/skills.git
+ln -s "$PWD/skills/publishing-editor" ~/.claude/skills/publishing-editor   # Claude Code
+ln -s "$PWD/skills/publishing-editor" ~/.agents/skills/publishing-editor   # Codex
+```
+
+### Claude (claude.ai or the desktop app)
+
+Download `publishing-editor.zip` from the [latest release](https://github.com/adam-ismael/skills/releases/latest). Open **Customize > Skills**, select **Add > Upload skill**, and choose the file. If the dialog accepts only `.skill` files, upload `publishing-editor.skill`, which has the same contents. Custom skills require a paid plan with code execution enabled.
+
+### ChatGPT
+
+Download `publishing-editor-plugin.zip` from the [latest release](https://github.com/adam-ismael/skills/releases/latest) and upload it as a plugin. This archive wraps the skill in the plugin layout that ChatGPT's upload requires, with a manifest at `.codex-plugin/plugin.json` and the skill under `skills/publishing-editor/`. Plugin and skill uploads depend on your ChatGPT plan and workspace settings.
 
 ## Releases
 
-The `Release publishing-editor` workflow publishes the `publishing-editor` skill as a GitHub Release each time a commit on `main` changes `publishing-editor/`. Each release is tagged `publishing-editor-v<YYYY.MM.DD-HHMMSS>-<short SHA>`, using the UTC commit time, and attaches two files with identical contents: `publishing-editor.zip` and `publishing-editor.skill`. Both archives contain the `publishing-editor/` directory as their only top-level entry. Download them from the repository's Releases page, which requires read access to the repository while it is private.
+The [`Release publishing-editor`](.github/workflows/release-publishing-editor.yml) workflow publishes a new GitHub Release each time a commit on `main` changes `publishing-editor/` or its packaging script. Each release attaches three files:
 
-To install the skill in Claude (claude.ai or the desktop app), open Customize > Skills, select Add > Upload skill, and choose `publishing-editor.zip`. If the upload dialog accepts only `.skill` files, choose `publishing-editor.skill` instead.
+- `publishing-editor.zip` is the skill archive for Claude. Its only top-level entry is the `publishing-editor/` folder.
+- `publishing-editor.skill` is a byte-identical copy with the extension that Anthropic's `skill-creator` produces.
+- `publishing-editor-plugin.zip` is the plugin archive for ChatGPT and Codex.
 
-To install the skill in ChatGPT, open Skills, select Add > Upload from your computer, and choose `publishing-editor.zip`. ChatGPT offers skills only in Business, Enterprise, Healthcare, and Edu workspaces, subject to workspace settings. OpenAI's help center does not document the upload format, so this archive follows the layout that OpenAI's Skills API requires: one top-level folder that contains `SKILL.md`.
+To build the same archives locally for any skill in this repository, run the packaging script. It requires Python 3 with PyYAML, and it validates the `SKILL.md` frontmatter against the Agent Skills specification before it writes anything:
 
-To build the same archives locally for any skill in this repository, run `scripts/package-skill.py <skill-dir> <output-dir>`. The script requires Python 3 with PyYAML. It validates the `SKILL.md` frontmatter against the [Agent Skills specification](https://agentskills.io/specification) before it writes the archives.
+```sh
+scripts/package-skill.py <skill-dir> <output-dir> [--version 1.2.3] [--author NAME] [--repository URL]
+```
+
+## Global instructions
+
+[`AGENTS.md`](AGENTS.md) holds the instructions that I load into every session. It covers how I want the agent to scope work, choose between candidate fixes, and write explanations. The file reflects my own preferences, so treat it as an example to adapt rather than a file to install unchanged.
+
+I keep it in sync with [`scripts/sync-skills.sh`](scripts/sync-skills.sh), which symlinks `AGENTS.md` to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` and links every skill folder into `~/.agents/skills` and `~/.claude/skills`. Run it with `--check` to verify the links without changing anything. The script refuses to overwrite a file that is not a symlink, an empty file, or an exact copy of `AGENTS.md`.
+
+## License and credits
+
+The repository is released under the [MIT License](LICENSE). `publishing-editor` adapts material from [Stop Slop](https://github.com/hardikpandya/stop-slop) by Hardik Pandya and [Humanizer](https://github.com/blader/humanizer) by Siqi Chen, both MIT-licensed. Their notices are in [`publishing-editor/licenses/`](publishing-editor/licenses/), and [`publishing-editor/references/sources.md`](publishing-editor/references/sources.md) records what was adapted and why.

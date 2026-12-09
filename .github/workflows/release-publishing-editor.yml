@@ -38,9 +38,16 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet pyyaml==6.0.2
 
       - name: Validate and package the skill
+        env:
+          # Plugin manifests need a semver version. The run number increases
+          # with every run, so each release gets a higher version.
+          VERSION: 1.0.${{ github.run_number }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
-          "$RUNNER_TEMP/venv/bin/python" scripts/package-skill.py "$SKILL" "$DIST"
+          "$RUNNER_TEMP/venv/bin/python" scripts/package-skill.py "$SKILL" "$DIST" \
+            --version "$VERSION" --author "Adam Ismael" --repository "$REPOSITORY_URL"
           unzip -l "$DIST/$SKILL.zip"
+          unzip -l "$DIST/$SKILL-plugin.zip"
 
       - name: Compute the release tag
         id: tag
@@ -81,7 +88,7 @@ jobs:
             echo "## Install"
             echo
             echo "Download \`${SKILL}.zip\` from the assets below. In Claude (claude.ai or the desktop app), open Customize > Skills, select Add > Upload skill, and choose the file; if the dialog accepts only \`.skill\` files, upload \`${SKILL}.skill\`, which has the same contents."
-            echo "In ChatGPT (Business, Enterprise, Healthcare, and Edu workspaces), open Skills, select Add > Upload from your computer, and choose \`${SKILL}.zip\`."
+            echo "In ChatGPT or Codex, upload \`${SKILL}-plugin.zip\` as a plugin. It contains the same skill in the plugin layout that ChatGPT's plugin upload requires."
           } > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
 
@@ -96,4 +103,5 @@ jobs:
             --title "$TAG" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             "$DIST/$SKILL.zip" \
-            "$DIST/$SKILL.skill"
+            "$DIST/$SKILL.skill" \
+            "$DIST/$SKILL-plugin.zip"
