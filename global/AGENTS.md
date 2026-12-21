@@ -56,6 +56,8 @@ These rules apply to everything you write, including our chat, Slack messages, e
 
 Before you finalize any explanation, reread it as someone unfamiliar with the implementation. If understanding a sentence requires reconstructing omitted subjects, verbs, or relationships, rewrite the sentence.
 
+When the `publishing-editor` skill is available, pass all public-facing prose through it before you deliver or publish it. Public-facing prose is anything that people other than me will read, such as documentation, READMEs, PR descriptions, commit messages, code comments, Slack messages, emails, and Jira comments. Our own chat is not public-facing.
+
 ## Additional conventions for technical documentation
 
 When you write technical documentation, such as READMEs, task docs, PR descriptions, commit messages, code comments, and technical reports, also follow these conventions:
